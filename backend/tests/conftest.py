@@ -40,11 +40,16 @@ from utils.jwt_handler import create_access_token  # noqa: E402
 
 @pytest.fixture(scope="session", autouse=True)
 def isolated_database():
+    if engine.url != make_url(os.environ["DATABASE_URL"]):
+        raise RuntimeError("Refusing to test against a preconfigured database")
     if _pg_url:
         admin = create_engine(_pg_url, hide_parameters=True)
         with admin.begin() as connection:
             connection.exec_driver_sql(f"CREATE SCHEMA {_schema}")
     try:
+        if _pg_url:
+            with engine.connect() as connection:
+                assert connection.exec_driver_sql("SELECT current_schema()").scalar() == _schema
         Base.metadata.create_all(bind=engine)
         yield
     finally:

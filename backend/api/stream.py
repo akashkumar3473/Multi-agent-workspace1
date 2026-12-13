@@ -29,9 +29,6 @@ def stage_events(status: str, step: str):
         return [(agent, "completed") for agent in STAGES]
     if status != "Running" or step not in STAGES:
         return []
-    # The first two agents run together. Subsequent stages depend on both.
-    if step == "Research":
-        return [("Research", "running"), ("Architecture", "running")]
     return [(name, "completed") for name in STAGES[:STAGES.index(step)]] + [(step, "running")]
 
 
