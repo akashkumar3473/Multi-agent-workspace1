@@ -1,176 +1,119 @@
-import { useState } from "react";
-import api from "../services/api";
+import { useState, type FormEvent } from "react";
+import { LuArrowRight, LuEye, LuEyeOff } from "react-icons/lu";
+import { Brand } from "../components/Brand";
+import api, { apiError, sessionExpired, signIn } from "../services/api";
 
-function Login() {
-  const [isRegistering, setIsRegistering] = useState(false);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-
-  const handleSubmit = async () => {
-    if (!email || !password || (isRegistering && !name)) {
-      alert("Please fill in all fields");
-      return;
-    }
-
-    try {
-      if (isRegistering) {
-        // Registration Logic
-        await api.post("/auth/register", {
-          name,
-          email,
-          password,
-        });
-        alert("Registration Successful! Please login.");
-        setIsRegistering(false); // Switch to login view automatically
-        setName("");
-      } else {
-        // Login Logic
-        const response = await api.post("/auth/login", {
-          email,
-          password,
-        });
-
-        localStorage.setItem(
-          "token",
-          response.data.access_token
-        );
-
-        alert("Login Successful");
-        window.location.reload();
-      }
-    } catch (error) {
-      console.error(error);
-      alert(isRegistering ? "Registration Failed" : "Login Failed");
-    }
-  };
-
+function PipelineArt() {
   return (
-    <div style={styles.page}>
-      <div style={styles.card}>
-        <h1 style={styles.logo}>⚡ CodeForge AI</h1>
-
-        <p style={styles.subtitle}>
-          {isRegistering ? "Create your workspace account" : "Build, Manage & Deploy AI Projects"}
-        </p>
-
-        {isRegistering && (
-          <input
-            type="text"
-            placeholder="Enter Name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            style={styles.input}
-          />
-        )}
-
-        <input
-          type="email"
-          placeholder="Enter Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          style={styles.input}
-        />
-
-        <input
-          type="password"
-          placeholder="Enter Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          style={styles.input}
-        />
-
-        <button
-          onClick={handleSubmit}
-          style={styles.button}
-        >
-          {isRegistering ? "Register" : "Login"}
-        </button>
-
-        <p style={styles.toggleText}>
-          {isRegistering ? "Already have an account? " : "Don't have an account? "}
-          <span 
-            onClick={() => setIsRegistering(!isRegistering)} 
-            style={styles.toggleLink}
-          >
-            {isRegistering ? "Login" : "Register"}
-          </span>
-        </p>
+    <aside className="art">
+      <div className="art-heading">
+        <span className="eyebrow">Multi-agent workspace</span>
+        <h2>From project brief<br/>to working code.</h2>
       </div>
-    </div>
+      <svg viewBox="0 0 640 520" role="img" aria-label="Research, architecture, coding, testing and documentation agents">
+        <defs>
+          <pattern id="mesh" width="35" height="20" patternUnits="userSpaceOnUse">
+            <path d="M0 0 35 20M0 20 35 0" stroke="currentColor" strokeOpacity=".26" strokeWidth=".75" />
+          </pattern>
+          <pattern id="lines" width="4" height="4" patternUnits="userSpaceOnUse">
+            <path d="M2 0V4" stroke="#092c23" strokeOpacity=".4" />
+          </pattern>
+          <path id="face" d="M-159 -6 -10 -91 Q0 -97 10 -91 L159 -6 Q170 0 159 6 L10 91 Q0 97 -10 91 L-159 6 Q-170 0 -159 -6Z" />
+          <path id="side" d="M-164 0 V10 Q-164 13 -159 16 L-10 101 Q0 107 10 101 L159 16 Q164 13 164 10 V0Z"/>
+        </defs>
+        <g transform="translate(320 260)" fill="none" strokeWidth="1">
+          <path stroke="#7caa94" strokeDasharray="3 6" d="M-165 -195V195M165 -195V195M0 -252V252M-275 -158 275 158M-275 158 275 -158"/>
+          {["Documentation","Testing","Coding","Architecture","Research"].map((name,i) => {
+            const tone = ["#699b83","#86c9a3","#d4ff96","#a2d3b2","#c1e9c2"][i];
+            const side = i % 2 ? 1 : -1;
+            return (
+              <g key={name} transform={`translate(0 ${(2-i)*69})`} color={tone} stroke={tone}>
+                <use href="#side" fill={i === 2 ? "#a4d966" : "#214c3e"}/>
+                <use href="#side" fill="url(#lines)"/>
+                <use href="#face" fill={i === 2 ? "#d4ff96" : "#123a2f"} />
+                <use href="#face" fill="url(#mesh)" color={i === 2 ? "#325528" : tone}/>
+                <use href="#face" transform="scale(.8)" stroke={i===2 ? "#699445" : tone} opacity=".6" strokeWidth="1.5"/>
+                {i === 4 && <g transform="scale(1 .57)" stroke="#d4ff96" strokeWidth="7" strokeLinejoin="round"><path fill="#d4ff96" d="M0 -50 50 0 0 50 -50 0Z"/><path d="M-69 0 0 69 69 0"/></g>}
+                <path d={`M${side*158} 5 h${side*30} l${side*18} -18 h${side*86}`} strokeOpacity=".8"/>
+                <circle cx={side*158} cy="5" r="4" fill={tone}/>
+                <text x={side*292} y="-23" textAnchor={side>0?"end":"start"} fontSize="15" stroke="none" fill="#e2f2e8" fontFamily="var(--mono)">{name}</text>
+              </g>
+            );
+          })}
+        </g>
+      </svg>
+    </aside>
   );
 }
 
-const styles = {
-  page: {
-    minHeight: "100vh",
-    display: "flex",
-    justifyContent: "center",
-    alignItems: "center",
-    background:
-      "linear-gradient(135deg, #0f172a, #1e293b, #0f172a)",
-    fontFamily: "Arial, sans-serif",
-  },
+export default function Login() {
+  const [register, setRegister] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState(sessionExpired() ? "Your session expired. Sign in again." : "");
 
-  card: {
-    width: "400px",
-    padding: "40px",
-    borderRadius: "20px",
-    background: "rgba(255,255,255,0.08)",
-    backdropFilter: "blur(15px)",
-    boxShadow: "0 8px 30px rgba(0,0,0,0.3)",
-    display: "flex",
-    flexDirection: "column" as const,
-    gap: "20px",
-  },
-
-  logo: {
-    color: "white",
-    textAlign: "center" as const,
-    margin: 0,
-  },
-
-  subtitle: {
-    color: "#cbd5e1",
-    textAlign: "center" as const,
-    marginTop: "-10px",
-  },
-
-  input: {
-    padding: "14px",
-    borderRadius: "10px",
-    border: "1px solid #334155",
-    background: "#0f172a",
-    color: "white",
-    fontSize: "16px",
-    outline: "none",
-  },
-
-  button: {
-    padding: "14px",
-    border: "none",
-    borderRadius: "10px",
-    background:
-      "linear-gradient(90deg,#3b82f6,#06b6d4)",
-    color: "white",
-    fontSize: "16px",
-    fontWeight: "bold" as const,
-    cursor: "pointer",
-  },
-
-  toggleText: {
-    color: "#cbd5e1",
-    textAlign: "center" as const,
-    fontSize: "14px",
-    marginTop: "5px",
-  },
-
-  toggleLink: {
-    color: "#3b82f6",
-    fontWeight: "bold" as const,
-    cursor: "pointer",
-    textDecoration: "underline",
-  },
-};
-
-export default Login;
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const email = String(fields.get("email")).trim();
+    const name = String(fields.get("name")).trim();
+    const password = String(fields.get("password"));
+    setError("");
+    setNotice("");
+    if (register && !name) return setError("Enter your name.");
+    if (register && new TextEncoder().encode(password).length > 72) {
+      return setError("That password exceeds 72 bytes. Try a shorter password.");
+    }
+    setBusy(true);
+    try {
+      if (register) {
+        await api.post("/auth/register", { name, email, password });
+        form.querySelector<HTMLInputElement>("[name=password]")!.value = "";
+        setRegister(false);
+        setVisible(false);
+        setNotice("Account created. Sign in to continue.");
+      } else {
+        const {data} = await api.post<{access_token:string}>("/auth/login", {email, password});
+        signIn(data.access_token);
+      }
+    } catch (cause) {
+      setError(apiError(cause, register ? "Could not create your account. Try again." : "Could not sign in. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <main className="auth">
+      <section className="auth-panel">
+        <Brand/>
+        <form className="auth-form" onSubmit={submit}>
+          <h1>{register ? "Create your account" : "Welcome back"}</h1>
+          <p>{register ? "Set up your CodeForge AI workspace." : "Sign in to your workspace."}</p>
+          {notice && <div role="status" className="form-info">{notice}</div>}
+          {register && <label>Full name<input name="name" placeholder="Your name" autoComplete="name" required maxLength={100}/></label>}
+          <label>Email address<input type="email" name="email" placeholder="you@example.com" autoComplete="email" required maxLength={254}/></label>
+          <div>
+            <label htmlFor="password">Password</label>
+            <div className="password-wrap">
+              <input id="password" name="password" type={visible ? "text" : "password"} placeholder={register ? "At least 8 characters" : "Enter your password"}
+                autoComplete={register ? "new-password" : "current-password"} required minLength={register ? 8 : 1} maxLength={register ? 72 : 4096}/>
+              <button className="icon-btn" type="button" aria-label={visible ? "Hide password" : "Show password"} onClick={()=>setVisible(!visible)}>{visible ? <LuEyeOff/> : <LuEye/>}</button>
+            </div>
+          </div>
+          {error && <p role="alert" className="form-error">{error}</p>}
+          <button className="btn primary" disabled={busy}>{busy ? "Please wait…" : register ? "Create account" : "Sign in"}<LuArrowRight/></button>
+          <div className="auth-toggle">
+            {register ? "Already have an account?" : "New to CodeForge AI?"}{" "}
+            <button type="button" disabled={busy} onClick={() => {setRegister(!register);setError("");setNotice("");setVisible(false);}}>
+              {register ? "Sign in" : "Create account"}
+            </button>
+          </div>
+        </form>
+      </section>
+      <PipelineArt/>
+    </main>
+  );
+}

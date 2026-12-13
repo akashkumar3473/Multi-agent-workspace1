@@ -1,394 +1,233 @@
-import { useEffect, useState, useRef } from "react";
-import ReactMarkdown from "react-markdown";
+import { useLayoutEffect, useRef, useState } from "react";
+import {
+  LuArrowUp, LuChevronDown, LuFolder, LuMessageSquare, LuSquarePen, LuTrash2,
+} from "react-icons/lu";
+import { Mark } from "../components/Brand";
+import Markdown from "../components/Markdown";
+import Sidebar from "../components/Sidebar";
+import { useChat, type Message } from "./useChat";
+import "./chat.css";
 
-interface ChatMessage {
-  role: "user" | "assistant";
-  content: string;
+type ChatState = ReturnType<typeof useChat>;
+
+function Retry({ message, retry }: { message: string; retry: () => void }) {
+  return (
+    <p role="alert" className="chat-error">
+      {message} <button onClick={retry} type="button">Try again</button>
+    </p>
+  );
 }
 
-interface Project {
-  id: number;
-  name?: string;
-  title?: string;
+function ChatHistory({ state }: { state: ChatState }) {
+  const { chats, conversation, pending, openChat, removeChat, newChat } = state;
+  const busy = Boolean(pending || conversation.loading);
+  return (
+    <section className="chat-history" aria-label="Chat history">
+      <button className="btn secondary chat-new" onClick={newChat} disabled={busy || !chats.items}>
+        <LuSquarePen aria-hidden /> {pending?.name === "create" ? "Starting…" : "New chat"}
+      </button>
+      <h2 className="eyebrow">Recent chats</h2>
+      {!chats.items && !chats.error && <p role="status">Loading chats…</p>}
+      {chats.items?.length === 0 && <p>No conversations yet</p>}
+      <ul>
+        {chats.items?.map(chat => (
+          <li key={chat.id} className={conversation.id === chat.id ? "current" : ""}>
+            <button
+              className="chat-open"
+              aria-current={conversation.id === chat.id || undefined}
+              title={chat.title}
+              disabled={!!pending}
+              onClick={() => openChat(chat.id)}
+            >
+              <LuMessageSquare aria-hidden />
+              <span>{chat.title}</span>
+            </button>
+            <button
+              className="chat-remove icon-btn"
+              aria-label={`Delete chat ${chat.title}`}
+              title="Delete chat"
+              disabled={busy}
+              onClick={() => removeChat(chat)}
+            >
+              <LuTrash2 aria-hidden />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
-const markdownComponents = {
-  h1: ({ node, ...props }: any) => (
-    <h1 className="text-2xl font-bold mt-4 mb-2" {...props} />
-  ),
-  h2: ({ node, ...props }: any) => (
-    <h2 className="text-xl font-bold mt-3 mb-2" {...props} />
-  ),
-  h3: ({ node, ...props }: any) => (
-    <h3 className="text-lg font-bold mt-2 mb-1" {...props} />
-  ),
-  strong: ({ node, ...props }: any) => (
-    <strong className="font-bold" {...props} />
-  ),
-  em: ({ node, ...props }: any) => <em className="italic" {...props} />,
-  code: ({ node, inline, ...props }: any) =>
-    inline ? (
-      <code className="bg-slate-900 px-2 py-1 rounded text-blue-300" {...props} />
-    ) : (
-      <code className="block bg-slate-900 p-3 rounded my-2 overflow-x-auto text-green-300" {...props} />
-    ),
-  pre: ({ node, ...props }: any) => (
-    <pre className="bg-slate-900 p-3 rounded my-2 overflow-x-auto" {...props} />
-  ),
-  ul: ({ node, ...props }: any) => (
-    <ul className="list-disc list-inside my-2 space-y-1" {...props} />
-  ),
-  ol: ({ node, ...props }: any) => (
-    <ol className="list-decimal list-inside my-2 space-y-1" {...props} />
-  ),
-  li: ({ node, ...props }: any) => <li className="ml-4" {...props} />,
-  blockquote: ({ node, ...props }: any) => (
-    <blockquote className="border-l-4 border-blue-500 pl-4 my-2 italic" {...props} />
-  ),
-  a: ({ node, ...props }: any) => (
-    <a className="text-blue-400 underline hover:text-blue-300" {...props} />
-  ),
-  p: ({ node, ...props }: any) => (
-    <p className="my-2 leading-relaxed" {...props} />
-  ),
-};
+const batch = 24;
 
-const AIWorkspace = () => {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      role: "assistant",
-      content:
-        "👋 Hello! I'm your CodeForge AI Assistant.\n\nHow can I help you today?",
-    },
-  ]);
+function Transcript({ messages, sending }: { messages: Message[]; sending?: string }) {
+  const [visible, setVisible] = useState(batch);
+  const list = useRef<HTMLDivElement>(null);
+  const pinned = useRef(true);
+  const previous = useRef<number | null>(null);
+  const offset = Math.max(0, messages.length - visible);
 
-  const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [chatList, setChatList] = useState<any[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [selectedChat, setSelectedChat] = useState<number | null>(null);
-  const [selectedProject, setSelectedProject] = useState<number | null>(null);
-  const chatListRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    fetchChats();
-    fetchProjects();
-  }, []);
-
-  useEffect(() => {
-    const handleWheel = (event: WheelEvent) => {
-      const target = event.target as HTMLElement | null;
-      const isSlider = target?.closest('input[type="range"], [role="slider"], .slider-control');
-      const isChatList = target?.closest('[data-chat-list]');
-
-      if (isSlider) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-
-      if (isChatList && chatListRef.current) {
-        const { scrollHeight, clientHeight, scrollTop } = chatListRef.current;
-        const isAtTop = scrollTop === 0 && event.deltaY < 0;
-        const isAtBottom = scrollTop + clientHeight >= scrollHeight && event.deltaY > 0;
-        
-        if (isAtTop || isAtBottom) {
-          event.preventDefault();
-        }
-      }
-    };
-
-    window.addEventListener("wheel", handleWheel, { passive: false });
-
-    return () => {
-      window.removeEventListener("wheel", handleWheel);
-    };
-  }, []);
-
-  const fetchProjects = async () => {
-    try {
-      const token = localStorage.getItem("token");
-      const response = await fetch("http://127.0.0.1:8000/projects/all", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to load projects");
-      }
-
-      const data = await response.json();
-      setProjects(data);
-    } catch (error) {
-      console.error(error);
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    if (previous.current !== null) {
+      el.scrollTop = el.scrollHeight - previous.current;
+      previous.current = null;
+    } else if (pinned.current || sending) {
+      el.scrollTop = el.scrollHeight;
     }
-  };
+  }, [messages, sending, visible]);
 
-  const handleSend = async () => {
-    if (!input.trim() || !selectedChat) return;
-
-    const userInput = input;
-
-    setMessages(prev => [
-      ...prev,
-      {
-        role: "user",
-        content: userInput,
-      },
-    ]);
-
-    setInput("");
-    setLoading(true);
-
-    try {
-      const response = await fetch(
-        `http://127.0.0.1:8000/chat/send/${selectedChat}`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            message: userInput,
-            project_id: selectedProject,
-          }),
-        }
-      );
-
-      const data = await response.json();
-
-      setMessages(prev => [
-        ...prev,
-        {
-          role: "assistant",
-          content: data.reply,
-        },
-      ]);
-
-      await fetchChats();
-    } catch (error) {
-      console.error(error);
-    }
-
-    setLoading(false);
-  };
-
-  const fetchChats = async () => {
-    try {
-      const response = await fetch("http://127.0.0.1:8000/chat/all");
-      const data = await response.json();
-      setChatList(data);
-    } catch (error) {
-      console.error(error);
-    }
-  };
-
-  const loadChat = async (chatId: number) => {
-    setSelectedChat(chatId);
-
-    try {
-      const response = await fetch(
-        `http://127.0.0.1:8000/chat/messages/${chatId}`
-      );
-
-      const data = await response.json();
-
-      setMessages(
-        data.map((msg: any) => ({
-          role: msg.role,
-          content: msg.content,
-        }))
-      );
-    } catch (error) {
-      console.error(error);
-    }
-  };
-
-  const deleteChat = async (chatId: number) => {
-    const confirmed = window.confirm("Delete this conversation?");
-    if (!confirmed) return;
-
-    await fetch(`http://127.0.0.1:8000/chat/${chatId}`, {
-      method: "DELETE",
-    });
-
-    await fetchChats();
-
-    if (selectedChat === chatId) {
-      setSelectedChat(null);
-      setMessages([
-        {
-          role: "assistant",
-          content: "👋 Conversation deleted.\n\nStart a new chat.",
-        },
-      ]);
-    }
-  };
-
-  const createNewChat = async () => {
-    try {
-      const token = localStorage.getItem("token");
-
-      // Fixed endpoint route, HTTP method, and attached selected project ID parameters
-      const response = await fetch("http://127.0.0.1:8000/chat/new", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          project_id: selectedProject,
-        }),
-      });
-
-      const chat = await response.json();
-
-      setSelectedChat(chat.id);
-      await fetchChats();
-
-      setMessages([
-        {
-          role: "assistant",
-          content: "👋 New conversation started.\n\nHow can I help you today?",
-        },
-      ]);
-    } catch (error) {
-      console.error(error);
-    }
-  };
+  function showEarlier() {
+    const el = list.current;
+    if (el) previous.current = el.scrollHeight - el.scrollTop;
+    setVisible(count => count + batch);
+  }
 
   return (
-    <div className="flex h-screen bg-slate-950">
-      {/* Sidebar */}
-      <div className="w-72 border-r border-slate-800 bg-slate-900 p-5 flex flex-col">
-        <h1 className="text-2xl font-bold text-white mb-6">🤖 CodeForge AI</h1>
-
-        {/* Integrated Updated Active Project Select Module */}
-        <div className="mb-4">
-          <label className="block text-sm text-slate-400 mb-2">
-            Active Project
-          </label>
-          <select
-            value={selectedProject ?? ""}
-            onChange={(e) => {
-              const val = e.target.value;
-              setSelectedProject(val === "" ? null : Number(val));
-            }}
-            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-3 text-white outline-none focus:border-blue-500 transition"
-          >
-            <option value="">Select Project</option>
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.title || project.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <button
-          onClick={createNewChat}
-          className="w-full bg-blue-600 hover:bg-blue-700 rounded-lg py-3 text-white transition mb-6"
-        >
-          + New Chat
-        </button>
-
-        <div
-          ref={chatListRef}
-          data-chat-list
-          className="flex-1 space-y-2 overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-slate-800"
-        >
-          {chatList.map((chat) => (
-            <div
-              key={chat.id}
-              className={`
-                flex
-                items-center
-                justify-between
-                rounded-lg
-                p-3
-                cursor-pointer
-                ${
-                  selectedChat === chat.id
-                    ? "bg-blue-700"
-                    : "bg-slate-800 hover:bg-slate-700"
-                }
-              `}
-            >
-              <div
-                onClick={() => loadChat(chat.id)}
-                className="flex-1 truncate text-slate-200"
-              >
-                💬 {chat.title}
-              </div>
-
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  deleteChat(chat.id);
-                }}
-                className="ml-3 text-red-400 hover:text-red-600 transition"
-              >
-                🗑️
-              </button>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Chat Area */}
-      <div className="flex-1 flex flex-col">
-        {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-8 space-y-6">
-          {messages.map((msg, index) => (
-            <div
-              key={index}
-              className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
-            >
-              <div
-                className={`max-w-3xl rounded-xl p-4 ${
-                  msg.role === "user" ? "bg-blue-600 text-white" : "bg-slate-800 text-slate-100"
-                }`}
-              >
-                {msg.role === "user" ? (
-                  <div className="whitespace-pre-wrap">{msg.content}</div>
-                ) : (
-                  <div className="prose prose-invert max-w-none">
-                    <ReactMarkdown components={markdownComponents}>
-                      {msg.content}
-                    </ReactMarkdown>
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Input */}
-        <div className="border-t border-slate-800 p-6">
-          <div className="flex gap-4">
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyPress={(e) => {
-                if (e.key === "Enter" && !loading) {
-                  handleSend();
-                }
-              }}
-              placeholder="Ask CodeForge AI..."
-              className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-5 py-4 text-white outline-none focus:border-blue-500"
-            />
-            <button
-              onClick={handleSend}
-              disabled={loading}
-              className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 px-6 rounded-xl text-white transition"
-            >
-              {loading ? "Thinking..." : "Send"}
-            </button>
-          </div>
-        </div>
+    <div
+      ref={list}
+      className="chat-stream"
+      tabIndex={0}
+      aria-label="Conversation"
+      role="log"
+      onScroll={({ currentTarget: el }) => {
+        pinned.current = el.scrollHeight - el.clientHeight - el.scrollTop < 64;
+      }}
+    >
+      <div className="chat-column">
+        {offset > 0 && (
+          <button className="btn secondary chat-earlier" onClick={showEarlier}>
+            Show earlier messages
+          </button>
+        )}
+        {messages.slice(offset).map((message, index) => (
+          message.role === "user" ? (
+            <p className="chat-user" key={offset + index}>
+              <span className="sr-only">You </span>{message.content}
+            </p>
+          ) : (
+            <article className="chat-reply" key={offset + index}>
+              <h2><Mark size={22} /> CodeForge AI</h2>
+              <Markdown>{message.content}</Markdown>
+            </article>
+          )
+        ))}
+        {sending && (
+          <>
+            <p className="chat-user">{sending}</p>
+            <p role="status" className="chat-wait"><Mark size={20} /> Waiting for a reply…</p>
+          </>
+        )}
       </div>
     </div>
   );
-};
+}
 
-export default AIWorkspace;
+// Keep keystrokes local to the form so existing Markdown is not parsed on every edit.
+function Composer({ state }: { state: ChatState }) {
+  const { pending, projects, projectId, setProjectId, send, error } = state;
+  const [draft, setDraft] = useState("");
+  const input = useRef<HTMLTextAreaElement>(null);
+  const sending = pending?.name === "send";
+  const disabled = !!pending || !state.chats.items;
+
+  async function submit() {
+    if (disabled || !draft.trim()) return;
+    if (await send(draft.trim())) setDraft("");
+    input.current?.focus({ preventScroll: true });
+  }
+
+  return (
+    <div className="chat-compose chat-column">
+      {error && <p className="chat-error" role="alert">{error}</p>}
+      {projects.error && <Retry message={projects.error} retry={projects.retry} />}
+      <form className="chat-composer" onSubmit={event => {
+        event.preventDefault();
+        void submit();
+      }}>
+        <textarea
+          ref={input}
+          aria-label="Message CodeForge AI"
+          placeholder={sending ? "Waiting for a reply…" : "Ask CodeForge AI…"}
+          value={sending ? "" : draft}
+          onChange={event => setDraft(event.target.value)}
+          readOnly={disabled}
+          maxLength={12000}
+          rows={2}
+          onKeyDown={event => {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }}
+        />
+        <div className="chat-actions">
+          <label className="chat-project">
+            <LuFolder aria-hidden />
+            <select
+              aria-label="Active project"
+              value={projectId ?? ""}
+              disabled={disabled || !projects.items}
+              onChange={event => setProjectId(Number(event.target.value) || null)}
+            >
+              <option value="">{!projects.items && !projects.error ? "Loading…" : "No project"}</option>
+              {projects.items?.map(project =>
+                <option key={project.id} value={project.id}>{project.title}</option>
+              )}
+            </select>
+            <LuChevronDown aria-hidden />
+          </label>
+          <button
+            type="submit"
+            className="chat-send btn primary"
+            disabled={disabled || !draft.trim()}
+            aria-label="Send message"
+            title="Send message"
+          >
+            <LuArrowUp aria-hidden />
+          </button>
+        </div>
+      </form>
+      <p className="chat-hint">Press Enter to send or Shift + Enter for a new line.</p>
+    </div>
+  );
+}
+
+export default function AIWorkspace() {
+  const state = useChat();
+  const { conversation, chats, pending, openChat } = state;
+  const sending = pending?.name === "send" ? pending.content : undefined;
+  const active = chats.items?.find(chat => chat.id === conversation.id);
+  const empty = !conversation.messages.length && !sending;
+
+  return (
+    <div className="app-shell">
+      <Sidebar active="chat"><ChatHistory state={state} /></Sidebar>
+      <main className="chat-main">
+        <header className="chat-heading">
+          <h1>{active?.title || "AI workspace"}</h1>
+        </header>
+        <div className={empty ? "chat-stage chat-empty" : "chat-stage"}>
+          {chats.error ? <Retry message={chats.error} retry={chats.retry} /> :
+            conversation.loading ? <p role="status">Opening conversation…</p> :
+            conversation.loadError && active ?
+              <Retry message={conversation.loadError} retry={() => openChat(active.id)} /> :
+            <>
+              {empty ? (
+                <div className="chat-welcome">
+                  <Mark size={44} />
+                  <h2>What are you working on?</h2>
+                  <p>Choose a project for context or ask a question on its own.</p>
+                </div>
+              ) : (
+                <Transcript key={conversation.id} messages={conversation.messages} sending={sending} />
+              )}
+              <Composer key={state.draftKey} state={state} />
+            </>
+          }
+        </div>
+      </main>
+    </div>
+  );
+}
