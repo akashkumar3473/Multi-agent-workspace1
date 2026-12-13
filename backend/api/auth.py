@@ -1,116 +1,40 @@
-from dependencies.auth_dependency import get_current_user
-from utils.jwt_handler import create_access_token
-from fastapi import APIRouter
-from fastapi import Depends
-from fastapi import HTTPException
-
-from sqlalchemy.orm import Session
-
 from database.database import get_db
-
+from dependencies.auth_dependency import get_current_user
+from fastapi import APIRouter, Depends, HTTPException
 from models.user import User
-
-from schemas.user_schema import (
-    UserRegister,
-    UserLogin
-)
-
-from utils.auth import (
-    hash_password,
-    verify_password
-)
+from schemas.user_schema import UserLogin, UserRegister
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+from utils.auth import hash_password, verify_password
+from utils.jwt_handler import create_access_token
 
 router = APIRouter()
 
 
 @router.post("/register")
-def register_user(
-    user: UserRegister,
-    db: Session = Depends(get_db)
-):
-
-    existing_user = db.query(User).filter(
-        User.email == user.email
-    ).first()
-
-    if existing_user:
-        raise HTTPException(
-            status_code=400,
-            detail="Email already exists"
-        )
-
-    new_user = User(
-        name=user.name,
-        email=user.email,
-        password=hash_password(
-            user.password
-        )
-    )
-
-    db.add(new_user)
-    db.commit()
-
-    return {
-        "message": "User registered successfully"
-    }
+def register_user(user: UserRegister, db: Session = Depends(get_db)):
+    # The unique constraint also handles concurrent attempts for the same email.
+    db.add(User(name=user.name, email=user.email, password=hash_password(user.password)))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        if db.query(User.id).filter(User.email == user.email).first() is None:
+            raise
+        raise HTTPException(status_code=400, detail="Email already exists") from None
+    return {"message": "User registered successfully"}
 
 
 @router.post("/login")
-def login_user(
-    user: UserLogin,
-    db: Session = Depends(get_db)
-):
-    try:
-        print("Step 1")
+def login_user(user: UserLogin, db: Session = Depends(get_db)):
+    account = db.query(User.id, User.email, User.password).filter(User.email == user.email).first()
+    db.close()  # Release the connection before the expensive password check.
+    if not account or not verify_password(user.password, account.password):
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    token = create_access_token({"user_id": account.id, "email": account.email})
+    return {"access_token": token, "token_type": "bearer"}
 
-        existing_user = db.query(User).filter(
-            User.email == user.email
-        ).first()
 
-        print("Step 2")
-
-        if not existing_user:
-            raise HTTPException(
-                status_code=401,
-                detail="Invalid Email"
-            )
-
-        print("Step 3")
-
-        if not verify_password(
-            user.password,
-            existing_user.password
-        ):
-            raise HTTPException(
-                status_code=401,
-                detail="Invalid Password"
-            )
-
-        print("Step 4")
-
-        token = create_access_token(
-            {
-                "user_id": existing_user.id,
-                "email": existing_user.email
-            }
-        )
-
-        print("Step 5")
-
-        return {
-            "access_token": token,
-            "token_type": "bearer"
-        }
-
-    except Exception as e:
-        print("LOGIN ERROR:", repr(e))
-        raise
-
-    
 @router.get("/me")
-def get_profile(
-    current_user=Depends(get_current_user)
-):
-    return {
-        "user": current_user
-    }
+def get_profile(current_user: dict = Depends(get_current_user)):
+    return {"user": current_user}

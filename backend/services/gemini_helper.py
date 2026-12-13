@@ -1,60 +1,23 @@
-from google import genai
-from dotenv import load_dotenv
 import os
-import time
+from urllib.parse import quote
 
-load_dotenv()
+import httpx
 
-if os.getenv("GEMINI_API_KEY"):
-    print("Gemini API Key loaded successfully.")
-else:
-    print("Gemini API Key not found!")
 
-client = genai.Client(
-    api_key=os.getenv("GEMINI_API_KEY")
-)
-
-def ask_gemini(prompt):
-
-    for i in range(3):
-
-        try:
-            response = client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=prompt
-            )
-
-            return response.text
-
-        except Exception as e:
-
-            error = str(e)
-
-            print(f"Retry Attempt: {i + 1}")
-            print("=" * 80)
-            print(error)
-            print("=" * 80)
-
-            # Quota Exceeded
-            if (
-                "429" in error
-                or "RESOURCE_EXHAUSTED" in error
-                or "quota" in error.lower()
-            ):
-                raise Exception("Gemini quota exceeded")
-
-            # Temporary Gemini Overload
-            if "503" in error:
-                print("Gemini Busy. Waiting 3 seconds...")
-                time.sleep(3)
-
-                if i < 2:
-                    continue
-
-                raise Exception("Gemini temporarily unavailable")
-
-            # Any other unexpected exception
-            raise Exception(error)
-
-    # Fallback exception if the retry loop finishes without returning or raising earlier
-    raise Exception("Gemini Service Temporarily Unavailable")
+def ask_gemini(client: httpx.Client, key: str, system: str, prompt: str) -> str:
+    model = quote(os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite", safe="")
+    response = client.post(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        headers={"x-goog-api-key": key},
+        json={
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"maxOutputTokens": 8192},
+        },
+    )
+    response.raise_for_status()
+    candidate = response.json()["candidates"][0]
+    if candidate.get("finishReason") != "STOP":
+        raise ValueError("Incomplete Gemini response")
+    parts = candidate["content"]["parts"]
+    return "".join(part.get("text", "") for part in parts if not part.get("thought"))

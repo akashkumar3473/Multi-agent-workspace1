@@ -1,68 +1,84 @@
-type Props = {
-  activeTab: string;
-  setActiveTab: (tab: string) => void;
-};
+import { useSyncExternalStore, useRef, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import {
+  LuChartNoAxesColumn,
+  LuFiles,
+  LuFolderKanban,
+  LuLogOut,
+  LuMenu,
+  LuMessagesSquare,
+  LuX,
+} from "react-icons/lu";
+import { signOut } from "../services/api";
+import { Brand } from "./Brand";
 
-function Sidebar({
-  activeTab,
-  setActiveTab,
-}: Props) {
-  return (
-    <div className="w-64 h-screen overflow-y-auto bg-slate-900 border-r border-slate-700 p-5 sticky top-0 left-0 sidebar-scroll">
+const links = [
+  ["projects", "Projects", LuFolderKanban, "/dashboard"],
+  ["outputs", "Agent outputs", LuFiles, "/dashboard?view=outputs"],
+  ["analytics", "Analytics", LuChartNoAxesColumn, "/dashboard?view=analytics"],
+  ["chat", "AI workspace", LuMessagesSquare, "/workspace"],
+] as const;
 
-      <h1 className="text-2xl font-bold mb-10 text-white tracking-tight">
-        CodeForge AI
-      </h1>
-
-      <div className="space-y-3">
-        <button
-          className={`w-full p-3 rounded text-left font-medium transition-colors duration-200 ${
-            activeTab === "projects"
-              ? "bg-blue-600 text-white"
-              : "bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white"
-          }`}
-          onClick={() => setActiveTab("projects")}
-        >
-          Projects
-        </button>
-
-        <button
-          className={`w-full p-3 rounded text-left font-medium transition-colors duration-200 ${
-            activeTab === "outputs"
-              ? "bg-blue-600 text-white"
-              : "bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white"
-          }`}
-          onClick={() => setActiveTab("outputs")}
-        >
-          Agent Outputs
-        </button>
-
-        <button
-          className={`w-full p-3 rounded text-left font-medium transition-colors duration-200 ${
-            activeTab === "analytics"
-              ? "bg-blue-600 text-white"
-              : "bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white"
-          }`}
-          onClick={() => setActiveTab("analytics")}
-        >
-          Analytics
-        </button>
-      </div>
-
-      <style>{`
-        .sidebar-scroll::-webkit-scrollbar {
-          width: 5px;
-        }
-        .sidebar-scroll::-webkit-scrollbar-track {
-          background: #0f172a;
-        }
-        .sidebar-scroll::-webkit-scrollbar-thumb {
-          background: #1e293b;
-          border-radius: 3px;
-        }
-      `}</style>
-    </div>
-  );
+const mobile = window.matchMedia("(max-width: 820px)");
+function onResize(update: () => void) {
+  mobile.addEventListener("change", update);
+  return () => mobile.removeEventListener("change", update);
 }
 
-export default Sidebar;
+export default function Sidebar({ active, children }: { active: string; children?: ReactNode }) {
+  const drawer = useRef<HTMLDialogElement>(null);
+  const compact = useSyncExternalStore(onResize, () => mobile.matches);
+  const content = (
+    <>
+      <div className="nav-brand">
+        <Brand />
+        <button
+          className="icon-btn mobile-only"
+          aria-label="Close menu"
+          onClick={() => drawer.current?.close()}
+        >
+          <LuX />
+        </button>
+      </div>
+      <nav aria-label="Workspace">
+        {links.map(([id, name, Icon, to]) => (
+          <Link key={id} to={to} aria-current={id === active ? "page" : undefined}>
+            <Icon />
+            {name}
+          </Link>
+        ))}
+      </nav>
+      {children}
+      <button className="sign-out" onClick={signOut}>
+        <LuLogOut />
+        Sign out
+      </button>
+    </>
+  );
+  if (!compact) return <aside className="sidebar">{content}</aside>;
+  return (
+    <>
+      <div className="mobile-head mobile-only">
+        <Brand />
+        <button
+          className="icon-btn"
+          aria-label="Open menu"
+          onClick={() => drawer.current?.showModal()}
+        >
+          <LuMenu />
+        </button>
+      </div>
+      <dialog
+        className="drawer"
+        aria-label="Menu"
+        ref={drawer}
+        onClick={(e) => {
+          if (e.target === e.currentTarget || (e.target as Element).closest("a, button"))
+            drawer.current?.close();
+        }}
+      >
+        <div className="sidebar">{content}</div>
+      </dialog>
+    </>
+  );
+}

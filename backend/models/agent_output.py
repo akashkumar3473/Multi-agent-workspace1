@@ -1,10 +1,5 @@
-from sqlalchemy import Column
-from sqlalchemy import Integer
-from sqlalchemy import String
-from sqlalchemy import Text
-from sqlalchemy import ForeignKey
-
 from database.database import Base
+from sqlalchemy import Column, ForeignKey, Integer, String, Text
 
 
 class AgentOutput(Base):
@@ -16,7 +11,4 @@ class AgentOutput(Base):
 
     output = Column(Text)
 
-    project_id = Column(
-        Integer,
-        ForeignKey("projects.id")
-    )
+    project_id = Column(Integer, ForeignKey("projects.id"), index=True)

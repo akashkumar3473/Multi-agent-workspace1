@@ -1,9 +1,5 @@
-from sqlalchemy import Column
-from sqlalchemy import Integer
-from sqlalchemy import String
-from sqlalchemy import ForeignKey
-
 from database.database import Base
+from sqlalchemy import Column, ForeignKey, Integer, String
 
 
 class Project(Base):
@@ -18,7 +14,4 @@ class Project(Base):
     status = Column(String, default="pending")
     workflow_step = Column(String, default="Pending")
 
-    user_id = Column(
-        Integer,
-        ForeignKey("users.id")
-    )
+    user_id = Column(Integer, ForeignKey("users.id"), index=True)

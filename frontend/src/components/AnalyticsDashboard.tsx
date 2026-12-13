@@ -1,145 +1,76 @@
-import {
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-} from "chart.js";
+import type { Project } from "../services/projects";
 
-import { Line } from "react-chartjs-2";
-import {
-  Chart as ChartJS,
-  ArcElement,
-  Tooltip,
-  Legend,
-} from "chart.js";
-
-import { Pie } from "react-chartjs-2";
-
-ChartJS.register(
-  ArcElement,
-  Tooltip,
-  Legend
-);
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement
-);
-
-const AnalyticsDashboard = () => {
-    const pieData = {
-    labels: [
-    "Completed",
-    "Running",
-    "Pending",
-  ],
-
-  datasets: [
-    {
-      data: [12, 4, 2],
-
-      backgroundColor: [
-        "#22c55e",
-        "#3b82f6",
-        "#f59e0b",
-      ],
-
-      borderWidth: 0,
-    },
-  ],
-};
-const lineData = {
-
-  labels: [
-    "Mon",
-    "Tue",
-    "Wed",
-    "Thu",
-    "Fri",
-    "Sat",
-    "Sun",
-  ],
-
-  datasets: [
-
-    {
-      label: "Projects",
-
-      data: [2, 5, 3, 6, 7, 5, 8],
-
-      borderColor: "#3b82f6",
-
-      tension: 0.4,
-
-      fill: false,
-
-    },
-
-  ],
-
-};
+export default function AnalyticsDashboard({ projects }: { projects: Project[] }) {
+  const labels = ["Completed", "Running", "Pending", "Failed"];
+  const colors = ["#3d9667", "#638ddd", "#d5ac54", "#d66d6d"];
+  const counts = labels.map(
+    (label) => projects.filter((p) => p.status?.toLowerCase() === label.toLowerCase()).length,
+  );
   return (
-  <div className="space-y-6">
-
-    <h1 className="text-3xl font-bold text-white">
-      📊 Analytics Dashboard
-    </h1>
-
-    {/* Stats */}
-
-    <div className="grid grid-cols-4 gap-5">
-
-      <div className="bg-slate-900 rounded-xl p-6 border border-slate-700">
-        <p className="text-slate-400">Projects</p>
-        <h2 className="text-4xl font-bold mt-3">18</h2>
-      </div>
-
-      <div className="bg-green-900 rounded-xl p-6">
-        <p>Completed</p>
-        <h2 className="text-4xl font-bold mt-3">12</h2>
-      </div>
-
-      <div className="bg-blue-900 rounded-xl p-6">
-        <p>Running</p>
-        <h2 className="text-4xl font-bold mt-3">4</h2>
-      </div>
-
-      <div className="bg-orange-900 rounded-xl p-6">
-        <p>Pending</p>
-        <h2 className="text-4xl font-bold mt-3">2</h2>
-      </div>
-
+    <div className="analytics">
+      <section className="summary">
+        <h2>Project status</h2>
+        {projects.length > 0 ? (
+          <div className="chart">
+            <svg viewBox="0 0 100 100" role="img" aria-label="Project status breakdown">
+              <g transform="rotate(-90 50 50)" fill="none" strokeWidth="11">
+                {counts.map((count, i) => {
+                  const start = counts.slice(0, i).reduce((sum, n) => sum + n, 0);
+                  return (
+                    count > 0 && (
+                      <circle
+                        key={labels[i]}
+                        cx="50"
+                        cy="50"
+                        r="44"
+                        pathLength={projects.length}
+                        stroke={colors[i]}
+                        strokeDasharray={count + " " + projects.length}
+                        strokeDashoffset={-start}
+                      >
+                        <title>{labels[i] + " · " + count}</title>
+                      </circle>
+                    )
+                  );
+                })}
+              </g>
+            </svg>
+            <span>
+              <strong>{projects.length}</strong>Total
+            </span>
+          </div>
+        ) : (
+          <p>No projects to analyze yet.</p>
+        )}
+        <ul>
+          {labels.map((name, i) => (
+            <li key={name}>
+              <i style={{ backgroundColor: colors[i] }} />
+              {name}
+              <b>{counts[i]}</b>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="summary">
+        <h2>Current workflow steps</h2>
+        <p>Where your projects stand now</p>
+        <ul>
+          {Object.entries(
+            projects.reduce<Record<string, number>>((map, p) => {
+              const step = p.workflow_step || "Pending";
+              map[step] = (map[step] ?? 0) + 1;
+              return map;
+            }, {}),
+          ).map(([name, value]) => (
+            <li key={name} className="step-count">
+              {name}
+              <b>{value}</b>
+              <progress value={value} max={projects.length} />
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
-
-    {/* Charts */}
-
-    <div className="grid grid-cols-2 gap-6">
-
-  <div className="bg-slate-900 rounded-xl p-6 border border-slate-700">
-
-    <h2 className="text-xl font-bold mb-4">
-      Project Status
-    </h2>
-
-    <Pie data={pieData} />
-
-  </div>
-
-  <div className="bg-slate-900 rounded-xl p-6 border border-slate-700">
-
-    <h2 className="text-xl font-bold mb-4">
-      Weekly Activity
-    </h2>
-
-    <Line data={lineData} />
-
-  </div>
-
-    </div>
-
-  </div>
-);
-};
-
-export default AnalyticsDashboard;
+  );
+}

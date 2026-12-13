@@ -1,72 +1,37 @@
-from fastapi import APIRouter, Depends
-from fastapi.responses import FileResponse
-from sqlalchemy.orm import Session
+import io
+from xml.sax.saxutils import escape
 
-from database.database import get_db
+from fastapi import APIRouter, Depends, Response
 from models.agent_output import AgentOutput
-
-from reportlab.platypus import (
-    SimpleDocTemplate,
-    Paragraph,
-    Spacer
-)
-
 from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+from routes.agent_outputs import get_project_outputs
 
-router = APIRouter(
-    prefix="/report",
-    tags=["Report"]
-)
+router = APIRouter(prefix="/report", tags=["Report"])
+
 
 @router.get("/{project_id}")
 def generate_report(
     project_id: int,
-    db: Session = Depends(get_db)
+    outputs: list[AgentOutput] = Depends(get_project_outputs),
 ):
-
-    outputs = db.query(AgentOutput).filter(
-    AgentOutput.project_id == project_id
-).all()
-
-    filename = f"project_{project_id}.pdf"
-
-    doc = SimpleDocTemplate(filename)
-
+    buffer = io.BytesIO()
     styles = getSampleStyleSheet()
-
-    content = []
-
-    content.append(
-        Paragraph(
-            f"Project Report #{project_id}",
-            styles["Title"]
-        )
-    )
-
-    content.append(Spacer(1, 20))
-
+    content = [Paragraph(f"Project Report #{project_id}", styles["Title"]), Spacer(1, 20)]
     for output in outputs:
-
-        content.append(
-            Paragraph(
-                output.agent_name,
-                styles["Heading2"]
-            )
-        )
-
-        content.append(
-            Paragraph(
-                output.output,
-                styles["BodyText"]
-            )
-        )
-
+        # ReportLab accepts markup. Treat both the agent label and response as plain text.
+        heading = escape(output.agent_name or "Agent")
+        content.append(Paragraph(heading, styles["Heading2"]))
+        for line in (output.output or "").splitlines():
+            content.append(Paragraph(escape(line), styles["BodyText"]) if line else Spacer(1, 8))
         content.append(Spacer(1, 15))
 
-    doc.build(content)
-
-    return FileResponse(
-        filename,
-        filename=filename,
-        media_type="application/pdf"
+    SimpleDocTemplate(buffer).build(content)
+    return Response(
+        buffer.getvalue(),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="project_{project_id}.pdf"',
+            "Cache-Control": "private, no-store",
+        },
     )

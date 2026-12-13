@@ -1,58 +1,37 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-
+import { lazy, Suspense, useSyncExternalStore } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import Login from "./pages/Login";
-import Dashboard from "./pages/Dashboard";
-import AIWorkspace from "./pages/AIWorkspace";
+import { getSession, subscribeSession } from "./services/api";
 
-function App() {
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const AIWorkspace = lazy(() => import("./pages/AIWorkspace"));
 
-  const token = localStorage.getItem("token");
+export default function App() {
+  const session = useSyncExternalStore(subscribeSession, getSession);
 
   return (
-
     <BrowserRouter>
-
-      <Routes>
-
-        <Route
-          path="/"
-          element={
-            token ? (
-              <Navigate to="/dashboard" />
-            ) : (
-              <Login />
-            )
-          }
-        />
-
-        <Route
-          path="/dashboard"
-          element={
-            token ? (
-              <Dashboard />
-            ) : (
-              <Navigate to="/" />
-            )
-          }
-        />
-
-        <Route
-          path="/workspace"
-          element={
-            token ? (
-              <AIWorkspace />
-            ) : (
-              <Navigate to="/" />
-            )
-          }
-        />
-
-      </Routes>
-
+      <Suspense
+        fallback={
+          <p className="page-loading" role="status">
+            Loading workspace…
+          </p>
+        }
+      >
+        {/* Remount private views if another tab changes accounts. */}
+        <Routes key={session}>
+          <Route path="/" element={session ? <Navigate replace to="/dashboard" /> : <Login />} />
+          <Route
+            path="/dashboard"
+            element={session ? <Dashboard /> : <Navigate replace to="/" />}
+          />
+          <Route
+            path="/workspace"
+            element={session ? <AIWorkspace /> : <Navigate replace to="/" />}
+          />
+          <Route path="*" element={<Navigate replace to="/" />} />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
-
   );
-
 }
-
-export default App;

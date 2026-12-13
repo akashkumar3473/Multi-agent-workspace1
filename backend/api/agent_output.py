@@ -1,53 +1,28 @@
-from fastapi import APIRouter
-from fastapi import Depends
-
+from database.database import get_db
+from dependencies.auth_dependency import get_current_user, require_owned_project
+from fastapi import APIRouter, Depends
+from models.agent_output import AgentOutput
+from routes.agent_outputs import get_project_outputs
+from schemas.agent_output_schema import AgentOutputCreate
 from sqlalchemy.orm import Session
 
-from database.database import get_db
-
-from models.agent_output import AgentOutput
-
-from schemas.agent_output_schema import (
-    AgentOutputCreate
-)
-
-from dependencies.auth_dependency import (
-    get_current_user
-)
-
 router = APIRouter()
+
 
 @router.post("/save")
 def save_agent_output(
     data: AgentOutputCreate,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
 ):
-
-    output = AgentOutput(
-        project_id=data.project_id,
-        agent_name=data.agent_name,
-        output=data.output
-    )
-
+    require_owned_project(db, data.project_id, current_user)
+    output = AgentOutput(**data.model_dump())
     db.add(output)
+    db.flush()
+    output_id = output.id
     db.commit()
-    db.refresh(output)
+    return {"message": "Output saved", "id": output_id}
 
-    return {
-        "message": "Output saved",
-        "id": output.id
-    }
 
-@router.get("/project/{project_id}")
-def get_agent_outputs(
-    project_id: int,
-    db: Session = Depends(get_db),
-    current_user=Depends(get_current_user)
-):
-
-    outputs = db.query(AgentOutput).filter(
-        AgentOutput.project_id == project_id
-    ).all()
-
-    return outputs
+# Both historical URLs serve the same list and enforce the same access check.
+router.get("/project/{project_id}")(get_project_outputs)
