@@ -1,9 +1,15 @@
-from pydantic import BaseModel
+from typing import Annotated
+
+from pydantic import BaseModel, PositiveInt, StringConstraints
+
+MessageText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12000, pattern=r"^[^\x00]+$")
+]
 
 
-from typing import Optional
-from pydantic import BaseModel
+class ChatCreate(BaseModel):
+    project_id: PositiveInt | None = None
 
-class ChatMessageRequest(BaseModel):
-    message: str
-    project_id: Optional[int] = None
+
+class ChatMessageRequest(ChatCreate):
+    message: MessageText

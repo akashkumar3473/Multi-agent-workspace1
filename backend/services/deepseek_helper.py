@@ -1,22 +1,18 @@
 import os
-from openai import OpenAI
 
-client = OpenAI(
-    api_key=os.getenv("DEEPSEEK_API_KEY"),
-    base_url="https://api.deepseek.com"
-)
+import httpx
+
+from services.openai_helper import chat_completion
 
 
-def ask_deepseek(prompt: str):
-
-    response = client.chat.completions.create(
-        model="deepseek-chat",
-        messages=[
-            {
-                "role": "user",
-                "content": prompt
-            }
-        ]
+def ask_deepseek(client: httpx.Client, key: str, system: str, prompt: str) -> str:
+    return chat_completion(
+        client,
+        "https://api.deepseek.com/chat/completions",
+        key,
+        os.getenv("DEEPSEEK_MODEL") or "deepseek-flash",
+        system,
+        prompt,
+        thinking={"type": "disabled"},
+        max_tokens=8192,
     )
-
-    return response.choices[0].message.content
