@@ -5,7 +5,6 @@ import secrets
 
 import httpx
 import pytest
-
 from services.ai_provider import ProviderError, ask_ai
 from services.file_generator import generate_file
 from services.project_generator import ProjectGenerator
@@ -38,10 +37,19 @@ def test_gemini_skips_private_thoughts(monkeypatch, transport):
         body = json.loads(request.content)
         assert body["systemInstruction"]["parts"][0]["text"] == "System"
         assert body["contents"][0]["parts"][0]["text"] == "Request"
-        return httpx.Response(200, json={"candidates": [{
-            "finishReason": "STOP",
-            "content": {"parts": [{"thought": True, "text": "private"}, {"text": "reply"}]},
-        }]})
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "finishReason": "STOP",
+                        "content": {
+                            "parts": [{"thought": True, "text": "private"}, {"text": "reply"}]
+                        },
+                    }
+                ]
+            },
+        )
 
     with transport(handler):
         assert ask_ai("Request", system="System") == "reply"
@@ -60,9 +68,17 @@ def test_fallback_keeps_credentials_separate_and_logs_safe(monkeypatch, transpor
             return httpx.Response(401, text=keys["OPENAI"])
         assert request.headers["Authorization"] == "Bearer " + keys["DEEPSEEK"]
         assert json.loads(request.content)["messages"][0]["role"] == "system"
-        return httpx.Response(200, json={"choices": [{
-            "finish_reason": "stop", "message": {"content": "ok"},
-        }]})
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {"content": "ok"},
+                    }
+                ]
+            },
+        )
 
     with transport(handler):
         assert ask_ai("request") == "ok"
@@ -70,11 +86,14 @@ def test_fallback_keeps_credentials_separate_and_logs_safe(monkeypatch, transpor
     assert all(key not in caplog.text for key in keys.values())
 
 
-@pytest.mark.parametrize("choice", [
-    {},
-    {"finish_reason": "length", "message": {"content": "cut off"}},
-    {"finish_reason": "stop", "message": {"content": "  "}},
-])
+@pytest.mark.parametrize(
+    "choice",
+    [
+        {},
+        {"finish_reason": "length", "message": {"content": "cut off"}},
+        {"finish_reason": "stop", "message": {"content": "  "}},
+    ],
+)
 def test_no_partial_or_empty_assistant_messages(monkeypatch, transport, choice):
     monkeypatch.setenv("OPENAI_API_KEY", secrets.token_hex())
     hosts = []

@@ -1,6 +1,5 @@
-from fastapi import APIRouter, Depends
-
 from dependencies.auth_dependency import get_owned_project
+from fastapi import APIRouter, Depends
 from models.agent_output import AgentOutput
 from models.project import Project
 from routes.agent_outputs import get_project_outputs
@@ -16,8 +15,5 @@ def get_project_results(
     return {
         "project_id": project.id,
         "project_title": project.title,
-        "results": [
-            {"agent": output.agent_name, "output": output.output}
-            for output in outputs
-        ],
+        "results": [{"agent": output.agent_name, "output": output.output} for output in outputs],
     }

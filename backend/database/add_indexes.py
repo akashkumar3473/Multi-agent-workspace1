@@ -1,11 +1,12 @@
 """Optional, additive migration for existing installations. Run once after backup."""
-from sqlalchemy import inspect
 
-from database.database import engine
 from models.agent_output import AgentOutput
 from models.chat import Chat
 from models.chat_message import ChatMessage
 from models.project import Project
+from sqlalchemy import inspect
+
+from database.database import engine
 
 
 def add_indexes(bind):

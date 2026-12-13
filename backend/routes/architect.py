@@ -1,10 +1,9 @@
-from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
-
 from database.database import get_db
 from dependencies.auth_dependency import get_owned_project
+from fastapi import APIRouter, Depends
 from models.project import Project
 from services.project_workflow import run_stage
+from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/architect", tags=["Architect Agent"])
 

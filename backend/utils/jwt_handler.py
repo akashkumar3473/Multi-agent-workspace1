@@ -1,5 +1,5 @@
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 from dotenv import load_dotenv
@@ -19,7 +19,7 @@ def validate_jwt_config() -> None:
 
 def create_access_token(data: dict) -> str:
     validate_jwt_config()
-    expiry = datetime.now(timezone.utc) + timedelta(hours=24)
+    expiry = datetime.now(UTC) + timedelta(hours=24)
     return jwt.encode({**data, "exp": expiry}, SECRET_KEY, algorithm=ALGORITHM)
 
 

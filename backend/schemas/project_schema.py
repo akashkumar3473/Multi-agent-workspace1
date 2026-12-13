@@ -15,4 +15,7 @@ class ProjectResponse(BaseModel):
 
     id: int
     title: str
-    description: str
+    description: str | None
+    status: str | None
+    workflow_step: str | None
+    user_id: int

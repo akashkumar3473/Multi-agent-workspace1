@@ -1,7 +1,6 @@
 import os
 
 import httpx
-
 from services.openai_helper import chat_completion
 
 

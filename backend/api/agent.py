@@ -1,13 +1,12 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, PositiveInt, StringConstraints
-from sqlalchemy.orm import Session
-
 from database.database import get_db
 from dependencies.auth_dependency import get_current_user
+from fastapi import APIRouter, Depends, HTTPException
 from models.agent import Agent
+from pydantic import BaseModel, PositiveInt, StringConstraints
 from services.agent_runner import run_agent
+from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/agents", tags=["Agents"], dependencies=[Depends(get_current_user)])
 

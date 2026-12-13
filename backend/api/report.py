@@ -2,10 +2,9 @@ import io
 from xml.sax.saxutils import escape
 
 from fastapi import APIRouter, Depends, Response
+from models.agent_output import AgentOutput
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
-
-from models.agent_output import AgentOutput
 from routes.agent_outputs import get_project_outputs
 
 router = APIRouter(prefix="/report", tags=["Report"])

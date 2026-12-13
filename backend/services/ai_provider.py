@@ -5,10 +5,9 @@ import os
 from threading import Lock
 
 import httpx
-
+from services.deepseek_helper import ask_deepseek
 from services.gemini_helper import ask_gemini
 from services.openai_helper import ask_openai
-from services.deepseek_helper import ask_deepseek
 
 logger = logging.getLogger(__name__)
 PROVIDERS = (
@@ -59,7 +58,14 @@ def ask_ai(prompt: str, *, system: str = "You are CodeForge AI, a software assis
             logger.warning("%s returned no text", name)
         except httpx.HTTPStatusError as error:
             logger.warning("%s returned HTTP %d", name, error.response.status_code)
-        except (httpx.RequestError, ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
+        except (
+            httpx.RequestError,
+            ValueError,
+            KeyError,
+            IndexError,
+            TypeError,
+            AttributeError,
+        ) as error:
             logger.warning("%s request failed (%s)", name, type(error).__name__)
 
     raise ProviderError("No AI provider returned a usable response")

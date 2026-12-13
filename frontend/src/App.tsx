@@ -11,12 +11,24 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      <Suspense fallback={<p className="page-loading" role="status">Loading workspace…</p>}>
+      <Suspense
+        fallback={
+          <p className="page-loading" role="status">
+            Loading workspace…
+          </p>
+        }
+      >
         {/* Remount private views if another tab changes accounts. */}
         <Routes key={session}>
           <Route path="/" element={session ? <Navigate replace to="/dashboard" /> : <Login />} />
-          <Route path="/dashboard" element={session ? <Dashboard /> : <Navigate replace to="/" />} />
-          <Route path="/workspace" element={session ? <AIWorkspace /> : <Navigate replace to="/" />} />
+          <Route
+            path="/dashboard"
+            element={session ? <Dashboard /> : <Navigate replace to="/" />}
+          />
+          <Route
+            path="/workspace"
+            element={session ? <AIWorkspace /> : <Navigate replace to="/" />}
+          />
           <Route path="*" element={<Navigate replace to="/" />} />
         </Routes>
       </Suspense>

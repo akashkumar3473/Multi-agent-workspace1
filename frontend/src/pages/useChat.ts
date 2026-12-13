@@ -45,7 +45,7 @@ function useList<T>(path: string, fallback: string) {
 
   function retry() {
     setError("");
-    setAttempt(n => n + 1);
+    setAttempt((n) => n + 1);
   }
   return { items, setItems, error, retry };
 }
@@ -63,10 +63,13 @@ export function useChat() {
   const history = useRef<AbortController | null>(null);
   const mutation = useRef<AbortController | null>(null);
 
-  useEffect(() => () => {
-    history.current?.abort();
-    mutation.current?.abort();
-  }, []);
+  useEffect(
+    () => () => {
+      history.current?.abort();
+      mutation.current?.abort();
+    },
+    [],
+  );
 
   async function openChat(id: number) {
     if (mutation.current || (id === conversation.id && !conversation.loadError)) return;
@@ -113,14 +116,14 @@ export function useChat() {
     const { data } = await api.post<Chat>("/chat/new", { project_id: projectId }, { signal });
     if (!data.id) throw new Error("Missing chat identifier");
     if (!signal.aborted) {
-      chats.setItems(list => [data, ...(list ?? [])]);
+      chats.setItems((list) => [data, ...(list ?? [])]);
       setConversation({ id: data.id, messages: [] });
     }
     return data.id;
   }
 
   function newChat() {
-    return changeChat({ name: "create" }, "Couldn’t start a chat.", async signal => {
+    return changeChat({ name: "create" }, "Couldn’t start a chat.", async (signal) => {
       const id = await create(signal);
       if (!signal.aborted) setDraftKey(id);
     });
@@ -128,10 +131,10 @@ export function useChat() {
 
   function removeChat(chat: Chat) {
     if (!window.confirm(`Delete “${chat.title}” and its messages?`)) return;
-    return changeChat({ name: "delete" }, "Couldn’t delete this chat.", async signal => {
+    return changeChat({ name: "delete" }, "Couldn’t delete this chat.", async (signal) => {
       await api.delete(`/chat/${chat.id}`, { signal });
       if (signal.aborted) return;
-      chats.setItems(list => list?.filter(item => item.id !== chat.id) ?? []);
+      chats.setItems((list) => list?.filter((item) => item.id !== chat.id) ?? []);
       if (chat.id === conversation.id) {
         setConversation(empty);
         setDraftKey(0);
@@ -140,34 +143,49 @@ export function useChat() {
   }
 
   function send(content: string) {
-    return changeChat({ name: "send", content }, "Couldn’t send your message. Your draft is still here.", async signal => {
-      const id = conversation.id ?? await create(signal);
-      if (signal.aborted) return;
-      const { data } = await api.post<{ reply: string; title: string }>(
-        `/chat/send/${id}`,
-        { message: content, project_id: projectId },
-        { signal },
-      );
-      if (signal.aborted) return;
-      if (!data.reply) throw new Error("Missing reply");
-      setConversation({
-        id,
-        messages: [
-          ...conversation.messages,
-          { role: "user", content },
-          { role: "assistant", content: data.reply },
-        ],
-      });
-      if (data.title) {
-        chats.setItems(list => list?.map(item =>
-          item.id === id ? { ...item, title: data.title } : item,
-        ) ?? []);
-      }
-    });
+    return changeChat(
+      { name: "send", content },
+      "Couldn’t send your message. Your draft is still here.",
+      async (signal) => {
+        const id = conversation.id ?? (await create(signal));
+        if (signal.aborted) return;
+        const { data } = await api.post<{ reply: string; title: string }>(
+          `/chat/send/${id}`,
+          { message: content, project_id: projectId },
+          { signal },
+        );
+        if (signal.aborted) return;
+        if (!data.reply) throw new Error("Missing reply");
+        setConversation({
+          id,
+          messages: [
+            ...conversation.messages,
+            { role: "user", content },
+            { role: "assistant", content: data.reply },
+          ],
+        });
+        if (data.title) {
+          chats.setItems(
+            (list) =>
+              list?.map((item) => (item.id === id ? { ...item, title: data.title } : item)) ?? [],
+          );
+        }
+      },
+    );
   }
 
   return {
-    chats, projects, projectId, setProjectId, conversation,
-    pending, error, draftKey, openChat, newChat, removeChat, send,
+    chats,
+    projects,
+    projectId,
+    setProjectId,
+    conversation,
+    pending,
+    error,
+    draftKey,
+    openChat,
+    newChat,
+    removeChat,
+    send,
   };
 }

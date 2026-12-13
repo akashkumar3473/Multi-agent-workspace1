@@ -4,14 +4,13 @@ import asyncio
 import json
 import time
 
-from fastapi import APIRouter, Depends
-from fastapi.responses import StreamingResponse
-from sqlalchemy.orm import Session
-from starlette.concurrency import run_in_threadpool
-
 from database.database import SessionLocal, get_db
 from dependencies.auth_dependency import get_current_user, get_owned_project
+from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 from models.project import Project
+from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 router = APIRouter(prefix="/stream", tags=["Live Workflow"])
 STAGES = ("Research", "Architecture", "Coding", "Testing", "Documentation")
@@ -19,9 +18,11 @@ STAGES = ("Research", "Architecture", "Coding", "Testing", "Documentation")
 
 def snapshot(project_id: int, user_id: int):
     with SessionLocal() as db:
-        return db.query(Project.status, Project.workflow_step).filter(
-            Project.id == project_id, Project.user_id == user_id
-        ).first()
+        return (
+            db.query(Project.status, Project.workflow_step)
+            .filter(Project.id == project_id, Project.user_id == user_id)
+            .first()
+        )
 
 
 def stage_events(status: str, step: str):
@@ -31,7 +32,7 @@ def stage_events(status: str, step: str):
         return [(agent, "completed") for agent in STAGES]
     if status != "Running" or step not in STAGES:
         return []
-    return [(name, "completed") for name in STAGES[:STAGES.index(step)]] + [(step, "running")]
+    return [(name, "completed") for name in STAGES[: STAGES.index(step)]] + [(step, "running")]
 
 
 def event(**data: str) -> str:

@@ -109,7 +109,8 @@ def other_auth(db):
 @pytest.fixture
 def project_id(client, auth):
     response = client.post(
-        "/projects/create", headers=auth,
+        "/projects/create",
+        headers=auth,
         json={"title": "Example", "description": "Create a simple expense tracker."},
     )
     assert response.status_code == 200

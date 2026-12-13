@@ -1,12 +1,11 @@
 import json
 
 import pytest
-from sqlalchemy import select
-
 from api.chat import sending
 from models.agent_output import AgentOutput
 from models.project import Project
 from services.ai_provider import ProviderError
+from sqlalchemy import select
 
 
 def test_failed_workflow_preserves_last_run(client, db, auth, project_id, mock_ai):
@@ -30,9 +29,7 @@ def test_running_workflow_cannot_be_started_twice(client, db, auth, project_id, 
     mock_ai.assert_not_called()
 
 
-def test_standalone_agent_uses_latest_non_null_prerequisites(
-    client, db, auth, project_id, mock_ai
-):
+def test_standalone_agent_uses_latest_non_null_prerequisites(client, db, auth, project_id, mock_ai):
     for name, text in [
         ("Research Agent", "old"),
         ("Research Agent", "updated"),
@@ -73,12 +70,16 @@ def test_chat_rejects_foreign_context_and_parallel_sends(
 ):
     chat_id = client.post("/chat/new", headers=other_auth).json()["id"]
     url = f"/chat/send/{chat_id}"
-    assert client.post(
-        "/chat/new", headers=other_auth, json={"project_id": project_id}
-    ).status_code == 404
-    assert client.post(
-        url, headers=other_auth, json={"message": "hello", "project_id": project_id}
-    ).status_code == 404
+    assert (
+        client.post("/chat/new", headers=other_auth, json={"project_id": project_id}).status_code
+        == 404
+    )
+    assert (
+        client.post(
+            url, headers=other_auth, json={"message": "hello", "project_id": project_id}
+        ).status_code
+        == 404
+    )
     with sending(chat_id):
         assert client.post(url, headers=other_auth, json={"message": "hello"}).status_code == 409
     mock_ai.assert_not_called()

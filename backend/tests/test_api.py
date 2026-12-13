@@ -6,7 +6,6 @@ import time
 from zipfile import ZipFile
 
 import jwt
-
 from database.seed_agents import seed_agents
 from models.agent_output import AgentOutput
 from models.project import Project
@@ -18,10 +17,14 @@ def test_public_routes_and_cors(client):
     assert client.get("/").status_code == 200
     assert client.get("/health").json() == {"status": "healthy"}
     for origin, allowed in [("http://localhost:5173", True), ("https://untrusted.invalid", False)]:
-        result = client.options("/projects/all", headers={
-            "Origin": origin, "Access-Control-Request-Method": "GET",
-            "Access-Control-Request-Headers": "authorization",
-        })
+        result = client.options(
+            "/projects/all",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "authorization",
+            },
+        )
         assert (result.headers.get("access-control-allow-origin") == origin) is allowed
 
 
@@ -56,11 +59,15 @@ def test_password_validation_and_legacy_hashes(client):
 def test_token_validation(client, auth):
     valid = jwt_handler.decode_access_token(auth["Authorization"].split()[1])
     for claims in (
-        {**valid, "exp": 1}, {**valid, "user_id": True}, {**valid, "email": "other@example.com"},
+        {**valid, "exp": 1},
+        {**valid, "user_id": True},
+        {**valid, "email": "other@example.com"},
         {key: value for key, value in valid.items() if key != "exp"},
     ):
         token = jwt.encode(claims, jwt_handler.SECRET_KEY, algorithm=jwt_handler.ALGORITHM)
-        assert client.get("/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401
+        assert (
+            client.get("/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401
+        )
     assert client.get("/auth/me", headers={"Authorization": "Bearer invalid"}).status_code == 401
 
 
@@ -68,25 +75,36 @@ def test_private_endpoints_and_project_isolation(client, auth, other_auth, proje
     pid = project_id
     chat_id = client.post("/chat/new", headers=auth).json()["id"]
     protected = [
-        ("GET", "/auth/me", None), ("GET", "/projects/all", None),
+        ("GET", "/auth/me", None),
+        ("GET", "/projects/all", None),
         ("POST", "/projects/create", {"title": "Example", "description": "Sample"}),
-        ("GET", "/chat/all", None), ("POST", "/chat/new", None),
+        ("GET", "/chat/all", None),
+        ("POST", "/chat/new", None),
         ("GET", "/chat/stream?message=Test", None),
-        ("GET", "/agents/", None), ("GET", "/agents/1", None),
+        ("GET", "/agents/", None),
+        ("GET", "/agents/1", None),
         ("POST", "/agents/run", {"agent_id": 1, "prompt": "Test"}),
     ]
     scoped = [
         ("DELETE", f"/projects/delete/{pid}", None),
-        ("POST", "/agent-output/save", {"project_id": pid, "agent_name": "Test", "output": "Example"}),
-        ("GET", f"/agent-output/project/{pid}", None), ("GET", f"/outputs/project/{pid}", None),
-        ("POST", f"/workflow/run/{pid}", None), ("POST", f"/assistant/{pid}", {"question": "Test"}),
-        ("GET", f"/chat/messages/{chat_id}", None), ("DELETE", f"/chat/{chat_id}", None),
+        (
+            "POST",
+            "/agent-output/save",
+            {"project_id": pid, "agent_name": "Test", "output": "Example"},
+        ),
+        ("GET", f"/agent-output/project/{pid}", None),
+        ("GET", f"/outputs/project/{pid}", None),
+        ("POST", f"/workflow/run/{pid}", None),
+        ("POST", f"/assistant/{pid}", {"question": "Test"}),
+        ("GET", f"/chat/messages/{chat_id}", None),
+        ("DELETE", f"/chat/{chat_id}", None),
         ("POST", f"/chat/send/{chat_id}", {"message": "Test"}),
         ("POST", "/chat/new", {"project_id": pid}),
         *(("GET", f"/{name}/{pid}", None) for name in ("report", "export", "results", "stream")),
-        *(("POST", f"/{name}/{pid}", None) for name in (
-            "research", "architect", "coding", "testing", "documentation"
-        )),
+        *(
+            ("POST", f"/{name}/{pid}", None)
+            for name in ("research", "architect", "coding", "testing", "documentation")
+        ),
     ]
     for method, path, body in protected + scoped:
         response = client.request(method, path, json=body)
@@ -103,9 +121,12 @@ def test_projects_outputs_and_downloads(client, auth, project_id, db):
     pid = project_id
     projects = client.get("/projects/all", headers=auth).json()
     assert [p["id"] for p in projects] == [pid]
-    assert client.post(
-        "/projects/create", headers=auth, json={"title": "  ", "description": "Example"}
-    ).status_code == 422
+    assert (
+        client.post(
+            "/projects/create", headers=auth, json={"title": "  ", "description": "Example"}
+        ).status_code
+        == 422
+    )
     empty = client.get(f"/export/{pid}", headers=auth)
     assert set(ZipFile(io.BytesIO(empty.content)).namelist()) == {"README.md", "metadata.json"}
     names = ["Research Agent", "Research Agent", "../unsafe", "CON", "<span>"]
@@ -146,7 +167,9 @@ def test_agent_registry_and_workflows(client, auth, project_id, mock_ai):
     assert complete.json()["documentation"] == mock_ai.return_value
     assert len(client.get(f"/outputs/project/{project_id}", headers=auth).json()) == 10
     stream = client.get(f"/stream/{project_id}", headers=auth)
-    events = [json.loads(line[6:]) for line in stream.text.splitlines() if line.startswith("data: ")]
+    events = [
+        json.loads(line[6:]) for line in stream.text.splitlines() if line.startswith("data: ")
+    ]
     assert events[-1] == {"workflow": "completed"}
     assert len([item for item in events if item.get("status") == "completed"]) == 5
     answer = client.post(f"/assistant/{project_id}", headers=auth, json={"question": "Explain"})

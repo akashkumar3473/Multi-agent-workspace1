@@ -1,8 +1,7 @@
 from fastapi import HTTPException
-from sqlalchemy.orm import Session
-
 from models.agent import Agent
 from services import ai_provider
+from sqlalchemy.orm import Session
 
 
 def run_agent(db: Session, agent_id: int, prompt: str) -> dict[str, str]:

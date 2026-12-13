@@ -1,14 +1,13 @@
 import json
 
-from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
-
 from database.database import get_db
 from dependencies.auth_dependency import get_owned_project
+from fastapi import APIRouter, Depends
 from models.project import Project
 from schemas.assistant import AssistantRequest
 from services import ai_provider
 from services.project_workflow import STAGES, latest_outputs
+from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/assistant", tags=["AI Chat"])
 

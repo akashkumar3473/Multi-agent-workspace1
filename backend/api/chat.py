@@ -2,19 +2,18 @@ import json
 from contextlib import contextmanager
 from threading import Lock
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import StreamingResponse
-from sqlalchemy import delete, func, select
-from sqlalchemy.orm import Session
-
 from database.database import get_db
 from dependencies.auth_dependency import get_current_user, require_owned_project
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from models.chat import Chat
 from models.chat_message import ChatMessage
 from schemas.chat_schema import ChatCreate, ChatMessageRequest
 from services import ai_provider
 from services.gemini_service import split_first_reply
 from services.project_workflow import project_brief
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/chat", tags=["AI Chat"])
 
@@ -116,7 +115,9 @@ def send_message(
 
         title_instruction = (
             " Begin with a single line 'TITLE: <two to five words>' followed by a newline "
-            "and the complete answer." if last_id is None else ""
+            "and the complete answer."
+            if last_id is None
+            else ""
         )
         reply = ai_provider.ask_ai(
             json.dumps(
@@ -141,10 +142,12 @@ def send_message(
         if title and chat.title == "New Chat":
             chat.title = title
         title = chat.title
-        db.add_all([
-            ChatMessage(chat_id=chat_id, role="user", content=request.message),
-            ChatMessage(chat_id=chat_id, role="assistant", content=reply),
-        ])
+        db.add_all(
+            [
+                ChatMessage(chat_id=chat_id, role="user", content=request.message),
+                ChatMessage(chat_id=chat_id, role="assistant", content=reply),
+            ]
+        )
         db.commit()
         return {"reply": reply, "title": title}
 
@@ -162,7 +165,7 @@ def stream_chat(
 
     async def event_generator():
         for offset in range(0, len(reply), 512):
-            yield f"data: {json.dumps({'chunk': reply[offset:offset + 512]})}\n\n"
+            yield f"data: {json.dumps({'chunk': reply[offset : offset + 512]})}\n\n"
         yield 'data: {"done": true}\n\n'
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")

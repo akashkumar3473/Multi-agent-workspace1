@@ -1,20 +1,21 @@
 import json
 import threading
 
-from sqlalchemy import inspect
-
 from database.add_indexes import add_indexes
 from database.database import engine
 from models.chat_message import ChatMessage
 from services.gemini_service import split_first_reply
+from sqlalchemy import inspect
 
 
 def test_migration_can_run_twice():
     add_indexes(engine)
     add_indexes(engine)
     for table, field in (
-        ("chat", "user_id"), ("projects", "user_id"),
-        ("chat_messages", "chat_id"), ("agent_outputs", "project_id"),
+        ("chat", "user_id"),
+        ("projects", "user_id"),
+        ("chat_messages", "chat_id"),
+        ("agent_outputs", "project_id"),
     ):
         assert [field] in [ix["column_names"] for ix in inspect(engine).get_indexes(table)]
 
@@ -54,8 +55,9 @@ def test_title_and_reply_use_one_call(client, auth, mock_ai):
 
 def test_history_is_bounded_without_removing_messages(client, auth, db, mock_ai):
     chat = client.post("/chat/new", headers=auth).json()
-    db.add_all(ChatMessage(role="user", content=str(i) + "-" * 2000, chat_id=chat["id"])
-               for i in range(40))
+    db.add_all(
+        ChatMessage(role="user", content=str(i) + "-" * 2000, chat_id=chat["id"]) for i in range(40)
+    )
     db.commit()
     sent = client.post(f"/chat/send/{chat['id']}", headers=auth, json={"message": "continue"})
     assert sent.status_code == 200

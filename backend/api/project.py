@@ -1,11 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
-
 from database.database import get_db
 from dependencies.auth_dependency import get_current_user, get_owned_project
+from fastapi import APIRouter, Depends, HTTPException
 from models.agent_output import AgentOutput
 from models.project import Project
-from schemas.project_schema import ProjectCreate
+from schemas.project_schema import ProjectCreate, ProjectResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 router = APIRouter()
 
@@ -30,14 +30,17 @@ def create_project(
     return {"message": "Project Created", "project_id": project_id}
 
 
-@router.get("/all")
+@router.get("/all", response_model=list[ProjectResponse])
 def get_projects(
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
-    return db.query(Project).filter(Project.user_id == current_user["user_id"]).order_by(
-        Project.id.desc()
-    ).all()
+    projects = (
+        select(Project.__table__)
+        .where(Project.user_id == current_user["user_id"])
+        .order_by(Project.id.desc())
+    )
+    return db.execute(projects).mappings().all()
 
 
 @router.delete("/delete/{project_id}")

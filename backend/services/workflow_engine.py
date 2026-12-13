@@ -22,7 +22,6 @@ def run_workflow(
     previous_output = project_description
 
     for agent_id in agent_order:
-
         result = run_agent(
             db=db,
             agent_id=agent_id,

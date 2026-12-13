@@ -61,7 +61,9 @@ api.interceptors.response.use(undefined, (error: unknown) => {
   const token = getSession();
   // A late 401 from an earlier session must not sign out a new user.
   if (
-    token && axios.isAxiosError(error) && error.response?.status === 401 &&
+    token &&
+    axios.isAxiosError(error) &&
+    error.response?.status === 401 &&
     error.config?.headers.Authorization === `Bearer ${token}`
   ) {
     closeSession(true);

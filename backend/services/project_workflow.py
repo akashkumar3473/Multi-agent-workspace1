@@ -1,20 +1,19 @@
 """Shared generation and persistence rules for individual and complete runs."""
 
 import json
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Callable
 
 from fastapi import HTTPException
-from sqlalchemy import func, or_, select, update
-from sqlalchemy.orm import Session
-
 from models.agent_output import AgentOutput
 from models.project import Project
 from services.coding_service import generate_coding_plan
 from services.documentation_service import generate_documentation
 from services.gemini_service import generate_architecture, generate_research
 from services.testing_service import generate_test_plan
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.orm import Session
 
 
 @dataclass(frozen=True)
@@ -65,13 +64,16 @@ def generate(step: str, brief: str, outputs: dict[str, str]) -> str:
     for required in stage.requires:
         if required not in outputs:
             raise HTTPException(400, f"Run {STAGES[required].agent} first")
+
     # Bound repeated context without changing the original stored artifacts.
     def excerpt(text: str, limit: int) -> str:
         if len(text) <= limit:
             return text
-        return text[:limit * 3 // 4] + "\n[excerpt omitted]\n" + text[-limit // 4:]
+        return text[: limit * 3 // 4] + "\n[excerpt omitted]\n" + text[-limit // 4 :]
 
-    context = [excerpt(outputs[name], 32000 if name == "coding" else 10000) for name in stage.requires]
+    context = [
+        excerpt(outputs[name], 32000 if name == "coding" else 10000) for name in stage.requires
+    ]
     return stage.generate(brief, *context)
 
 
@@ -105,7 +107,10 @@ def run_project(db: Session, project: Project) -> dict[str, str]:
     project_id, owner, brief = project.id, project.user_id, project_brief(project)
     target = update(Project).where(Project.id == project_id, Project.user_id == owner)
     claim = target.where(or_(Project.status != "Running", Project.status.is_(None)))
-    if db.execute(claim.values(status="Running", workflow_step="Research + Architecture")).rowcount != 1:
+    if (
+        db.execute(claim.values(status="Running", workflow_step="Research + Architecture")).rowcount
+        != 1
+    ):
         db.rollback()
         raise HTTPException(409, "Workflow already running")
     db.commit()

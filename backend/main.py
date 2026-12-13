@@ -2,18 +2,35 @@ import logging
 import os
 from contextlib import asynccontextmanager
 
+from api import (
+    agent,
+    agent_output,
+    assistant,
+    auth,
+    chat,
+    export,
+    project,
+    report,
+    research,
+    stream,
+)
+from database.database import Base, engine
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from routes import (
+    agent_outputs,
+    architect,
+    coding,
+    documentation,
+    results,
+    testing,
+    workflow,
+)
+from services import ai_provider
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-
-from api import agent, agent_output, assistant, auth, chat, export, project, report, research, stream
-from database.database import Base, engine
-from models import agent as agent_model, chat as chat_model, chat_message  # noqa: F401
-from routes import agent_outputs, architect, coding, documentation, results, testing, workflow
-from services import ai_provider
 from utils.jwt_handler import validate_jwt_config
 
 logger = logging.getLogger(__name__)
@@ -25,7 +42,9 @@ async def lifespan(app: FastAPI):
     try:
         Base.metadata.create_all(bind=engine)
     except SQLAlchemyError:
-        raise RuntimeError("Database setup failed. Check DATABASE_URL and database permissions.") from None
+        raise RuntimeError(
+            "Database setup failed. Check DATABASE_URL and database permissions."
+        ) from None
     try:
         yield
     finally:
@@ -59,9 +78,7 @@ app.include_router(chat.router)
 app.include_router(agent.router)
 
 local_origins = [
-    f"http://{host}:{port}"
-    for host in ("localhost", "127.0.0.1")
-    for port in (5173, 4173)
+    f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for port in (5173, 4173)
 ]
 origins = os.getenv("CORS_ORIGINS", ",".join(local_origins)).split(",")
 app.add_middleware(
@@ -75,10 +92,7 @@ app.add_middleware(
 @app.exception_handler(RequestValidationError)
 async def invalid_request(request: Request, exc: RequestValidationError):
     # FastAPI otherwise echoes invalid inputs such as passwords in 422 responses.
-    detail = [
-        {key: error[key] for key in ("type", "loc", "msg")}
-        for error in exc.errors()
-    ]
+    detail = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
     return JSONResponse({"detail": detail}, status_code=422)
 
 

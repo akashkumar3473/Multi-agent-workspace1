@@ -9,7 +9,13 @@ class ProjectGenerator:
         self.root = contained_path(Path("generated_projects"), project_name)
 
     def create_structure(self) -> Path:
-        for folder in ("frontend", "backend/routes", "backend/services", "backend/database", "docs"):
+        for folder in (
+            "frontend",
+            "backend/routes",
+            "backend/services",
+            "backend/database",
+            "docs",
+        ):
             contained_path(self.root, folder).mkdir(parents=True, exist_ok=True)
         return self.root
 

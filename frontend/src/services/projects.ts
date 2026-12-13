@@ -23,7 +23,7 @@ export interface Notice {
 }
 
 export function isRunning(project: Project) {
-  return project.status.toLowerCase() === "running";
+  return project.status?.toLowerCase() === "running";
 }
 
 export async function downloadProject(id: number, kind: "report" | "export") {
@@ -47,17 +47,20 @@ export function useProjects() {
   const lock = useRef(false);
   const serial = useRef(0);
   const previous = useRef(new Map<number, string>());
-  const running = currentRun !== null || projects.some(isRunning);
 
   function notify(message: string, type: Notice["type"] = "info") {
     const event = {
-      id: ++serial.current, message, type,
+      id: ++serial.current,
+      message,
+      type,
       time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     };
-    setEvents(old => [event, ...old.slice(0, 29)]);
+    setEvents((old) => [event, ...old.slice(0, 29)]);
   }
 
-  function refresh() { setRevision(value => value + 1); }
+  function refresh() {
+    setRevision((value) => value + 1);
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -73,8 +76,8 @@ export function useProjects() {
             notify(p.title + " · " + p.workflow_step);
           }
         }
-        previous.current = new Map(data.map(p => [p.id, p.workflow_step]));
-        setProjects(data.slice().sort((a,b) => b.id - a.id));
+        previous.current = new Map(data.map((p) => [p.id, p.workflow_step]));
+        setProjects(data);
         setError("");
         if (currentRun !== null || data.some(isRunning)) {
           timer = window.setTimeout(load, 2500);
@@ -87,11 +90,17 @@ export function useProjects() {
       }
     }
     timer = window.setTimeout(load, 0);
-    return () => { controller.abort(); window.clearTimeout(timer); };
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
   }, [revision, currentRun]);
 
   async function create(title: string, description: string) {
-    const {data} = await api.post<{project_id:number}>("/projects/create", { title, description });
+    const { data } = await api.post<{ project_id: number }>("/projects/create", {
+      title,
+      description,
+    });
     setLatest(data.project_id);
     notify(title + " created", "success");
     refresh();
@@ -99,12 +108,13 @@ export function useProjects() {
 
   async function remove(project: Project) {
     if (deleting !== null || isRunning(project) || currentRun === project.id) return;
-    if (!window.confirm(`Delete “${project.title}” and all its outputs? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete “${project.title}” and all its outputs? This cannot be undone.`))
+      return;
     setDeleting(project.id);
     try {
       await api.delete(`/projects/delete/${project.id}`);
       notify(project.title + " deleted", "success");
-      setProjects(list => list.filter(p => p.id !== project.id));
+      setProjects((list) => list.filter((p) => p.id !== project.id));
       refresh();
     } catch (cause) {
       notify(apiError(cause, "Could not delete this project."), "error");
@@ -130,6 +140,17 @@ export function useProjects() {
       refresh();
     }
   }
-  return { projects, loading, error, events, currentRun, latest, running, deleting, revision,
-    refresh, create, remove, run };
+  return {
+    projects,
+    loading,
+    error,
+    events,
+    currentRun,
+    latest,
+    deleting,
+    refresh,
+    create,
+    remove,
+    run,
+  };
 }
