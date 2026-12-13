@@ -3,15 +3,14 @@
 from services import ai_provider
 
 
-def generate_chat_title(user_message: str) -> str:
-    try:
-        title = ai_provider.ask_ai(
-            user_message,
-            system="Return only a descriptive chat title of two to five words.",
-        )
-    except ai_provider.ProviderError:
-        title = ""
-    return " ".join((title.strip() or user_message).split()[:6])[:50]
+def split_first_reply(message: str, reply: str) -> tuple[str, str]:
+    """Use a title returned with the answer, preserving unformatted answers."""
+    first, _, body = reply.lstrip().partition("\n")
+    title = ""
+    if first.startswith("TITLE:") and body.strip():
+        title, reply = first[6:].strip(), body.lstrip("\r\n")
+    title = " ".join((title or message).split()[:6])[:50]
+    return ("Untitled chat" if title in ("", "New Chat") else title), reply
 
 
 def generate_research(project_description: str) -> str:

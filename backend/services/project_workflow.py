@@ -1,6 +1,7 @@
 """Shared generation and persistence rules for individual and complete runs."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Callable
 
@@ -64,7 +65,14 @@ def generate(step: str, brief: str, outputs: dict[str, str]) -> str:
     for required in stage.requires:
         if required not in outputs:
             raise HTTPException(400, f"Run {STAGES[required].agent} first")
-    return stage.generate(brief, *(outputs[name] for name in stage.requires))
+    # Bound repeated context without changing the original stored artifacts.
+    def excerpt(text: str, limit: int) -> str:
+        if len(text) <= limit:
+            return text
+        return text[:limit * 3 // 4] + "\n[excerpt omitted]\n" + text[-limit // 4:]
+
+    context = [excerpt(outputs[name], 32000 if name == "coding" else 10000) for name in stage.requires]
+    return stage.generate(brief, *context)
 
 
 def save_output(db: Session, project_id: int, step: str, text: str) -> None:
@@ -97,7 +105,7 @@ def run_project(db: Session, project: Project) -> dict[str, str]:
     project_id, owner, brief = project.id, project.user_id, project_brief(project)
     target = update(Project).where(Project.id == project_id, Project.user_id == owner)
     claim = target.where(or_(Project.status != "Running", Project.status.is_(None)))
-    if db.execute(claim.values(status="Running", workflow_step="Research")).rowcount != 1:
+    if db.execute(claim.values(status="Running", workflow_step="Research + Architecture")).rowcount != 1:
         db.rollback()
         raise HTTPException(409, "Workflow already running")
     db.commit()
@@ -105,11 +113,15 @@ def run_project(db: Session, project: Project) -> dict[str, str]:
     outputs: dict[str, str] = {}
     active = target.where(Project.status == "Running")
     try:
-        for step in STAGES:
-            if step != "research":
-                if db.execute(active.values(workflow_step=step.title())).rowcount != 1:
-                    raise HTTPException(404, "Project no longer available")
-                db.commit()
+        # Only these two stages depend solely on the brief. Neither uses the session.
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            architecture = pool.submit(generate, "architecture", brief, {})
+            outputs["research"] = generate("research", brief, {})
+            outputs["architecture"] = architecture.result()
+        for step in ("coding", "testing", "documentation"):
+            if db.execute(active.values(workflow_step=step.title())).rowcount != 1:
+                raise HTTPException(404, "Project no longer available")
+            db.commit()
             outputs[step] = generate(step, brief, outputs)
 
         # Publish a complete set in one transaction. Never discard a previous run.

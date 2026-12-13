@@ -20,7 +20,7 @@ export default function ExecutionConsole({project}: {project?: Project}) {
       <ol>
         {stages.map(([name, Icon], i)=>{
           const here = parallel ? i < 2 : i === current;
-          const done = status === "Completed" || (current > i && status === "Running");
+          const done = status === "Completed" || (current > i && (status === "Running" || status === "Failed"));
           const label = done ? "Completed" : here && status === "Running" ? "Running" : here && status === "Failed" ? "Failed" : "Waiting";
           return <li key={name} data-state={label}>
             <div className="stage-icon">{done ? <LuCheck/> : <Icon/>}</div>

@@ -29,8 +29,11 @@ def get_client() -> httpx.Client:
     with _client_lock:
         if _client is None:
             _client = httpx.Client(
-                timeout=httpx.Timeout(60, connect=5, write=10, pool=5),
-                limits=httpx.Limits(max_connections=12, max_keepalive_connections=6),
+                timeout=httpx.Timeout(30, connect=3, write=5, pool=3),
+                # Retry only connection establishment, never replay a submitted completion.
+                transport=httpx.HTTPTransport(
+                    retries=1, limits=httpx.Limits(max_connections=12, max_keepalive_connections=6)
+                ),
             )
         return _client
 

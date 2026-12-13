@@ -25,6 +25,8 @@ def snapshot(project_id: int, user_id: int):
 
 
 def stage_events(status: str, step: str):
+    if status == "Running" and step == "Research + Architecture":
+        return [(agent, "running") for agent in STAGES[:2]]
     if status == "Completed":
         return [(agent, "completed") for agent in STAGES]
     if status != "Running" or step not in STAGES:
