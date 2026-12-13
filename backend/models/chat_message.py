@@ -11,7 +11,7 @@ class ChatMessage(Base):
 
     chat_id = Column(
         Integer,
-        ForeignKey("chat.id")
+        ForeignKey("chat.id"), index=True
     )
 
     role = Column(String)

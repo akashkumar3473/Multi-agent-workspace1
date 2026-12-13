@@ -18,7 +18,7 @@ function Dialog({title,children,close,wide=false}:{title:string;children:ReactNo
     el.showModal();
     return ()=>el.close();
   },[]);
-  return <dialog ref={ref} aria-labelledby="dialog-title" className={wide?"popup wide":"popup"} onCancel={close}>
+  return <dialog ref={ref} aria-labelledby="dialog-title" className={wide?"popup wide":"popup"} onCancel={e=>{e.preventDefault();close();}}>
     <header className="section-heading"><h2 id="dialog-title">{title}</h2><button aria-label="Close" className="icon-btn" onClick={close}><LuX/></button></header>
     {children}
   </dialog>;

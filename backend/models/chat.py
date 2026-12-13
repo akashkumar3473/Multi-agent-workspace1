@@ -12,7 +12,7 @@ class Chat(Base):
 
     user_id = Column(
         Integer,
-        ForeignKey("users.id")
+        ForeignKey("users.id"), index=True
     )
 
     title = Column(String)

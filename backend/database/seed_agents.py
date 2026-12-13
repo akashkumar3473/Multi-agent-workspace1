@@ -69,19 +69,9 @@ def seed_agents():
 
     ]
 
-    for agent in agents:
-
-        exists = (
-            db.query(Agent)
-            .filter(Agent.name == agent["name"])
-            .first()
-        )
-
-        if not exists:
-            db.add(Agent(**agent))
-
-    db.commit()
-    db.close()
+    with db, db.begin():
+        existing = {name for name, in db.query(Agent.name)}
+        db.add_all(Agent(**agent) for agent in agents if agent["name"] not in existing)
 
 
 if __name__ == "__main__":

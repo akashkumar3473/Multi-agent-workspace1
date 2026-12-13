@@ -18,5 +18,5 @@ class AgentOutput(Base):
 
     project_id = Column(
         Integer,
-        ForeignKey("projects.id")
+        ForeignKey("projects.id"), index=True
     )
